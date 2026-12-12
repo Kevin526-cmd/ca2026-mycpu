@@ -13,7 +13,15 @@
     .globl quiz_mk_i
     .type quiz_mk_i, @function
 quiz_mk_i:                      # a0 = opcode, a1 = funct3, a2 = rd, a3 = rs1, a4 = imm (12 bits)
-    li      a0, 0
+    slli   t0, a2, 7
+    slli   t1, a3, 15
+    slli   t2, a4, 20
+    or     t0, t0, a0
+    slli   t3, a1, 12
+    or     t0, t0, t3
+    or     t0, t0, t1
+    or     t0, t0, t2
+    mv     a0, t0
     ret
     .size quiz_mk_i, .-quiz_mk_i
 
