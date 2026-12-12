@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "e277cce7a81ed3265899547bfd4fcc287e3ec0c3",
+ "base": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+  "software/programs/quiz-enc/routines.S"
+ ],
+ "change_sha256": "9c12fc247291c6d66fe8d9e6c60acfbe09713f71a24ca1cbc2b6c0bc5087782f",
+ "questions": [
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+   "line": 41,
+   "exercise": "1.8",
+   "quote": "    RdSource.Link -> io.pc_plus4",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "It's makes jal/jalr write the return address into rd. The value is computed every cycle but only matters in the cycle that executes the jump with rd ≠ x0, when it reaches io.reg_wdata and io.retire_value and is written to the register file at that cycle's rising clock edge."
+  },
+  {
+   "file": "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+   "line": 72,
+   "exercise": "1.5",
+   "quote": "  for (i <- 0 until 4) {",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "It is a Scala loop that runs at elaboration time and builds 4 parallel copies of the lane logic, one for each byte lane of the 32-bit word. Its range has to be a Scala integer known at elaboration time that hits every index of Vec(4) exactly once: 0 to 4 goes out of bounds, 0 until 3 or 1 until 4 leaves a lane unconnected, and a hardware value like bytes won't compile. Running it in reverse order makes no difference, because each iteration drives a different wire."
+  }
+ ],
+ "answered_at": "2026-12-12T18:33:47+0800"
+}
