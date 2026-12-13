@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "68dac4dc40389c578175957b59bb37e55c1e95c0",
+ "base": "e277cce7a81ed3265899547bfd4fcc287e3ec0c3",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala"
+ ],
+ "change_sha256": "528e70a0f225a045ce2b3bdcef6e1668c602fe2b805d0441ff86a298a2274f40",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+   "line": 179,
+   "exercise": "2.3",
+   "quote": "        trial_difference := diff(31, 0)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: remu 7, 2 on the 66-cycle divider (the line does not exist in the 34-cycle\none). In iteration 30, shifted = 0b11 = 3 >= 2, so this line registers\ntrial_difference = 3 - 2 = 1, and the commit cycle makes it the new remainder.\nThe result is quotient 3, remainder 1. Taking bits (31, 0) loses nothing: since\nremainder < divisor, a difference that fits is always below the divisor.\n\nIf the line is wrong, for example trial_difference := shifted(31, 0), a step that\nfits never subtracts. remu 7, 2 then returns 7 instead of 1, and with other inputs\nthe quotient bits go wrong too. The 66-cycle Divider unit test reports a\nmismatch, and on a 66-cycle core the rv32um riscv-tests rem/remu (and div/divu)\nstop at the first wrong TEST_CASE and report its number. Programs that print\ndecimal numbers also print wrong digits."
+  },
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+   "line": 173,
+   "exercise": "2.1",
+   "quote": "    val rows: Seq[(Kind.Type, ControlRow)] = Seq(",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: jal ra, f (Kind.Jal). This table gives it the row rdWrite = true,\nrdSource = Link, jal = true, with load, store, branch and jalr false. So\nthe pc jumps to f, and write-back writes pc + 4, the return address, into ra.\n\nIf the row is wrong, for example Kind.Jal -> alu.copy(jal = true) without\nwrites(Link), the jump still happens but ra is never written. The jal test of\nthe riscv-tests then fails at the TEST_CASE that checks the link register and\nreports its number. Every program that calls a function (strings, quicksort,\nDhrystone) breaks too: ret jumps to a stale ra, so the program hangs or runs\noff into the wrong code instead of printing its output."
+  }
+ ],
+ "answered_at": "2026-12-13T11:38:58+0800"
+}
