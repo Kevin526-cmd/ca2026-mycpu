@@ -260,7 +260,11 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // value `rdata` and from `operand` (the source register, or the zero-extended immediate), for
   // each of the three operations of `CsrOp` (Unprivileged spec, "Zicsr" extension, the
   // descriptions of CSRRW, CSRRS and CSRRC; bootcamp 2.3 for `MuxLookup` and bitwise operators).
-  val wdata = ?
+  val wdata = MuxLookup(cmd.op, 0.U(32.W))(Seq(
+    CsrOp.Rw -> operand,
+    CsrOp.Rs -> (rdata | operand),
+    CsrOp.Rc -> (rdata & ~operand)
+  ))
   io.csr.wdata := wdata
 
   val trap_taken = io.trap.exception || io.trap.interrupt
@@ -272,7 +276,9 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // at `addr`; which addresses are read-only is a property of the address (Privileged spec §2.1,
   // "CSR Address Mapping Conventions"). A CSR whose fields are hardwired or WARL is not
   // read-only in this sense: writing it is legal (handout §T3.1).
-  ?
+  writes := cmd.op === CsrOp.Rw || cmd.rs1 =/= 0.U
+  io.csr.illegal := io.csr.cmd.valid && (!exists || (writes && (addr(11, 10) === "b11".U)))
+  io.csr.write := writes && !trap_taken && io.csr.cmd.valid && !io.csr.illegal
 
   /** Whether the instruction writes the CSR at `a` in this cycle. */
   def writes_to(a: Int): Bool = io.csr.write && addr === a.U
@@ -326,7 +332,20 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // `writes_to(address)` says that the instruction writes that CSR in this cycle, with `wdata`;
   // a high half is 0x80 above its low half; `event_pulses(id)` is the pulse of event `id`
   // (Privileged spec §3.1.10 and §3.1.12; handout §T3.4; bootcamp 2.4 for `Cat`).
-  ?
+  for ((reg, lo, n) <- counters) {
+  val tick: Bool = n match {
+    case 0 => true.B    // mcycle counts every cycle
+    case 2 => instruction_retired      // minstret counts every cycle in which an instruction retires
+    case _ => event_pulses(hpm_events(n - firstHpm))    // mhpmcounter counts every cycle in which the event of mhpmevent is high in events
+  }
+  when(writes_to(lo)) {
+    reg := Cat(reg(63,32), wdata(31,0))         // low 32 replaced by wdata, high 32 not change
+  }.elsewhen(writes_to(lo + 0x80)) {
+    reg := Cat(wdata(31,0), reg(31,0))          // low 32 not change, high 32 replaced by wdata
+  }.elsewhen(!mcountinhibit(n) && tick) {     // mcountinhibit bit is 0 and tick is high, increment the counter
+    reg := reg + 1.U
+  }
+}
 
   // ---- interrupts (T3-03)
   val irq_cause = Wire(UInt(4.W))
@@ -336,7 +355,12 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // is the one the specification ranks highest; when none can, the cause is not looked at
   // (Privileged spec §3.1.9, "Machine Interrupt Registers", for the condition and the priority
   // order; §3.1.6.1 for the global enable; §3.3.3 for what ends a WFI; handout §T3.3).
-  ?
+  val mei_p = mip(11) && mie(11)
+  val msi_p = mip(3) && mie(3)
+  val mti_p = mip(7) && mie(7)
+  io.irq.wake := mei_p || msi_p || mti_p
+  io.irq.valid := io.irq.wake && mstatus_mie
+  irq_cause := Mux(mei_p, 11.U, Mux(msi_p, 3.U, 7.U))
   io.irq.cause := irq_cause
 
   // ---- trap return and trap entry (T3-02)
@@ -347,7 +371,10 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // saved and leaves the saved copy in the state the specification gives it. `MPP` is hardwired
   // in an M-mode-only hart and needs nothing (Privileged spec §3.1.6.1, "Privilege and Global
   // Interrupt-Enable Stack in mstatus register", and §3.3.2, "Trap-Return Instructions").
-  ?
+  when(mret_taken){
+    mstatus_mie := mstatus_mpie
+    mstatus_mpie := true.B
+  }
 
   // [CA26: Exercise 3.4] Where a trap goes
   // Contract: `io.trap.handler_pc` is the address of the handler by `mtvec` (`mtvec_base` is
@@ -355,7 +382,9 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // is high and for an exception otherwise, modulo 2^32. `io.trap.interrupt` comes late in the
   // cycle, so no arithmetic may wait for it (`HandlerPathSpec` checks it; Privileged spec §3.1.7,
   // "Machine Trap-Vector Base-Address Register"; handout §T3.2; bootcamp 2.4 for `Cat`).
-  io.trap.handler_pc := ?
+  val trap_base = Cat(mtvec_base, 0.U(2.W))
+  val trap_vector = trap_base + (irq_cause << 2)
+  io.trap.handler_pc := Mux(io.trap.interrupt && mtvec_mode === 1.U, trap_vector, trap_base)
 
   // a core's pc is always word-aligned (IALIGN is 32), it takes only an interrupt that is
   // requested, and it raises only the exceptions of T3-02
@@ -374,7 +403,15 @@ class CsrFile(mtvecReset: Long = 0x80000000L) extends Module {
   // high, and what `mtval` gets). Nothing else writes these registers in such a cycle: a CSR
   // write and an `mret` are canceled above (Privileged spec §3.1.6.1 for `mstatus`, §3.1.14
   // `mepc`, §3.1.15 `mcause` and its Interrupt bit, §3.1.16 `mtval`; handout §T3.2).
-  ?
+
+  when(trap_taken){
+    mepc := io.trap.epc
+    mcause_interrupt := io.trap.interrupt
+    mcause_code := Mux(io.trap.interrupt, irq_cause, io.trap.cause)
+    mtval := Mux(io.trap.interrupt, 0.U, io.trap.tval)
+    mstatus_mie := false.B
+    mstatus_mpie := mstatus_mie
+  }
 }
 
 object CsrFile {
