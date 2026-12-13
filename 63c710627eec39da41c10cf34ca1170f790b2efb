@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "63c710627eec39da41c10cf34ca1170f790b2efb",
+ "base": "68dac4dc40389c578175957b59bb37e55c1e95c0",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+  "software/programs/quiz-arith/routines.S",
+  "software/programs/quiz-enc/routines.S",
+  "software/programs/quiz-nn/routines.S",
+  "software/programs/quiz-sine/routines.S"
+ ],
+ "change_sha256": "7115904a82ae66261b5e5a0e568539819cc80b8fa48dade23205cf9c842ab04e",
+ "questions": [
+  {
+   "file": "software/programs/quiz-enc/routines.S",
+   "line": 35,
+   "exercise": null,
+   "quote": "    slli    t2, a2, 20          # rs2 → bit 20",
+   "prompt": "Which registers does this instruction read and write here, and which rule of the calling convention must the routine keep around it?",
+   "answer": "It reads a2, the third argument (rs2), and writes t2 with rs2 << 20, the rs2\nfield of the S-format word. t2 is a temporary register, caller-saved in the\ncalling convention, so the routine may overwrite it without saving it first,\nand so may a0..a7. What it must keep are the callee-saved registers: s0..s11\nand sp must hold the same values on return as on entry (the R.bad check of\nmain.c). This routine uses only t0..t3 and a0..a3 and never touches s0..s11\nor sp, so it needs no stack frame and no save or restore. It returns the word\nin a0 through ra, with jalr x0, 0(ra)."
+  },
+  {
+   "file": "software/programs/quiz-sine/routines.S",
+   "line": 31,
+   "exercise": null,
+   "quote": "    andi    a1, a1, 1           # stay bit → neg",
+   "prompt": "What is this instruction for in your routine, and what would one call cost (more or fewer cycles, and why) without it?",
+   "answer": "srli a1, a0, 11 leaves the number of half turns in a1, with every bit of the\nangle above bit 10. andi a1, a1, 1 keeps only its lowest bit, the parity of\nthe half-turn count: an odd number of half turns means the sine is negative,\nso neg must be exactly 0 or 1 (ref_fold: (angle / 2Q) & 1).\n\nWithout it, one call costs one cycle less. The instruction runs on every path\n(no branch depends on it), and on this core every cycle retires one\ninstruction, so removing it saves exactly one instruction and one cycle. But\nthe result is wrong: for any angle of 4096 or more, a1 holds the whole\nhalf-turn count instead of 0 or 1, and for a negative angle all the high bits\nleak in. The fold checks of main.c (\"the high bits above the 12 that matter\nmust not leak\") and the negative angles fail, so the saved cycle is not\nworth it."
+  }
+ ],
+ "answered_at": "2026-12-13T18:23:16+0800"
+}
