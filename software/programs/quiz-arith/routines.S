@@ -15,13 +15,13 @@
 quiz_mulu:                      # a0 = a * b modulo 2^32, a = a0, b = a1
     mv      t0, a0              # t0 = a
     li      a0, 0               # a0 = 0 (result)
-1:  beqz    a1, 2f              # if b == 0, done
-    andi    t1, a1, 1
+    beqz    a1, 2f              # if b == 0, done
+1:  andi    t1, a1, 1
     beqz    t1, 3f
     add     a0, a0, t0          # a0 += t0
 3:  slli    t0, t0, 1           # t0 <<= 1
     srli    a1, a1, 1           # a1 >>= 1
-    j       1b
+    bnez    a1, 1b
 2:  ret
 
     .size quiz_mulu, .-quiz_mulu
@@ -29,39 +29,68 @@ quiz_mulu:                      # a0 = a * b modulo 2^32, a = a0, b = a1
     .globl quiz_qmul15
     .type quiz_qmul15, @function
 quiz_qmul15:                    # a0 = a * b in Q15, rounded, a tie away from zero
-    addi    sp, sp, -16
+    bgez    a1, 1f              # b >= 0: keep a and b
+    sub     a0, x0, a0          # b < 0: negate a and b, the product stays the same
+    sub     a1, x0, a1
+1:  addi    sp, sp, -16
     sw      ra, 12(sp)          # save ra
     call    quiz_mulu           # a0 = a * b
     lw      ra, 12(sp)          # return ra
     addi    sp, sp, 16
     lui     t1, 0x4
-    bgez    a0, 1f              # p ≥ 0 jump to 1
+    bgez    a0, 2f              # p ≥ 0 jump to 2
     sub     a0, x0, a0          # negative turn to positive
     add     a0, a0, t1
     srli    a0, a0, 15
     sub     a0, x0, a0
     ret
-1:  add     a0, a0, t1
+2:  add     a0, a0, t1
     srli    a0, a0, 15
     ret
     .size quiz_qmul15, .-quiz_qmul15
 
     .globl quiz_udivmod
     .type quiz_udivmod, @function
-quiz_udivmod:                   # a0 = n / d, a1 = n % d (unsigned, d != 0)
-    li      t0, 0
-    li      t2, 32
-1:  srli    t3, t0, 31          # t3 = n >> 31
-    slli    t0, t0, 1           # n <<= 1
-    srli    t1, a0, 31          # t1 = d >> 31
-    or      t0, t0, t1
-    slli    a0, a0, 1           # d <<= 1
-    bnez    t3, 2f
-    bltu    t0, a1, 3f
-2:  sub     t0, t0, a1
-    ori     a0, a0, 0x1
-3:  addi    t2, t2, -1
-    bnez    t2, 1b
+quiz_udivmod:                   # a0 = n, a1 = d（d != 0）
+    # ---- s = clz(d) result put in t4 ）----
+    mv      t5, a1
+    li      t4, 0
+    srli    t1, t5, 16
+    bnez    t1, 1f
+    addi    t4, t4, 16
+    slli    t5, t5, 16
+1:  srli    t1, t5, 24
+    bnez    t1, 2f
+    addi    t4, t4, 8
+    slli    t5, t5, 8
+2:  srli    t1, t5, 28
+    bnez    t1, 3f
+    addi    t4, t4, 4
+    slli    t5, t5, 4
+3:  srli    t1, t5, 30
+    bnez    t1, 4f
+    addi    t4, t4, 2
+    slli    t5, t5, 2
+4:  srli    t1, t5, 31
+    bnez    t1, 5f
+    addi    t4, t4, 1
+    # ---- skip 31 - s rounds ----
+5:  srl     t0, a0, t4          # t0 = n >> s
+    srli    t0, t0, 1           # t0 = n >> (s+1)
+    li      t1, 31
+    sub     t1, t1, t4          # t1 = 31 − s
+    sll     a0, a0, t1          # a0 = n << (31 − s)
+    addi    t2, t4, 1           # only run  t2 = s + 1 rounds
+    # ---- loop: don't need check 33 bits----
+6:  slli    t0, t0, 1           # remainder left shift
+    srli    t1, a0, 31          # devider next bit
+    or      t0, t0, t1          # t0 = shifted
+    slli    a0, a0, 1           # quotient left shift
+    bltu    t0, a1, 7f          # not enough to subtract
+    sub     t0, t0, a1          # enough to subtract
+    ori     a0, a0, 1           # add 1 to quotient
+7:  addi    t2, t2, -1
+    bnez    t2, 6b
     mv      a1, t0
     ret
     .size quiz_udivmod, .-quiz_udivmod

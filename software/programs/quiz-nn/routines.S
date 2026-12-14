@@ -45,6 +45,7 @@ quiz_slot:                      # a0 = quiz_states + 130 * i, i = a0
     .globl quiz_state_copy
     .type quiz_state_copy, @function
 quiz_state_copy:                # element dst = element src, dst = a0, src = a1 (even)
+    beq     a0, a1, 1f          # copy to self: nothing to do
     lui     t2, %hi(quiz_states)
     addi    t2, t2, %lo(quiz_states)
     slli    t0, a0, 7           # dst address = base + dst × 130
@@ -55,16 +56,21 @@ quiz_state_copy:                # element dst = element src, dst = a0, src = a1 
     slli    t3, a1, 1
     add     t1, t1, t3
     add     t1, t1, t2
-    li      t3, 32              # need 32 word
-1:  lw      t4, 0(t1)
-    sw      t4, 0(t0)
-    addi    t0, t0, 4
-    addi    t1, t1, 4
-    addi    t3, t3, -1
-    bnez    t3, 1b
-    lhu     t4, 0(t1)
-    sh      t4, 0(t0)
-    ret
+    # copy 130 bytes from src to dst, 4 bytes at a time, then the last 2 bytes
+    .irp    off, 0,8,16,24,32,40,48,56,64,72,80,88,96,104,112
+    lw      t3, \off(t1)
+    lw      t4, \off+4(t1)
+    sw      t3, \off(t0)
+    sw      t4, \off+4(t0)
+    .endr
+    # the last two words and the halfword
+    lw      t3, 120(t1)
+    lw      t4, 124(t1)
+    lhu     t5, 128(t1)
+    sw      t3, 120(t0)
+    sw      t4, 124(t0)
+    sh      t5, 128(t0)
+1:  ret
     .size quiz_state_copy, .-quiz_state_copy
 
     .globl quiz_mul16

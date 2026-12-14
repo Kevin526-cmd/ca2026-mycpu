@@ -39,16 +39,20 @@ quiz_fold:                      # a0 = r (0 to Q), a1 = 1 when the sine of the a
 
     .globl quiz_mulq15
     .type quiz_mulq15, @function
-quiz_mulq15:                    # a0 = (a0 * a1) >> 15, unsigned, the product below 2^32
-    mv      t0, a0
+quiz_mulq15:
+    bgeu    a0, a1, 4f          # a1 already the smaller → no swap
+    mv      t1, a0
+    mv      a0, a1
+    mv      a1, t1
+4:  mv      t0, a0
     li      a0, 0
-1:  beqz    a1, 2f
-    andi    t1, a1, 1
+    beqz    a1, 2f
+1:  andi    t1, a1, 1
     beqz    t1, 3f
     add     a0, a0, t0
 3:  slli    t0, t0, 1
     srli    a1, a1, 1
-    j       1b
+    bnez    a1, 1b
 2:  srli    a0, a0, 15          # devide 2^15
     ret
     .size quiz_mulq15, .-quiz_mulq15
