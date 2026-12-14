@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "46feb4c9c008bba6a7fd80a3baaae77f857a8199",
+ "base": "63c710627eec39da41c10cf34ca1170f790b2efb",
+ "upstream": "cac8a96ce4a35c8754f85b6d3858fe428bfb78c3",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala",
+  "software/programs/quiz-arith/routines.S",
+  "software/programs/quiz-nn/routines.S",
+  "software/programs/quiz-sine/routines.S"
+ ],
+ "change_sha256": "aeb2f5e1007c3831c1c48fdb0df3a2e3be8db8b6e23f9015e4461e5fc31b0aac",
+ "questions": [
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+   "line": 389,
+   "exercise": "4.6",
+   "quote": "  when (mem.valid && !take_interrupt && !completes) {  // MEM's instruction stays (not over, and not interrupted)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: a WFI reaches MEM with no interrupt due (irq.valid = 0) and waits. In\nthat cycle mem.valid = 1, take_interrupt = 0 and completes = 0 (wake = 0),\nso the condition is true: mem_mip takes csr.io.mip and mem_waiting becomes 1.\nIt stays true while the WFI sleeps. When mtip rises, wake = 1 and irq.valid = 1,\nbut take_interrupt = irq.valid && !mem_waiting = 0, so the WFI completes and\ncommits with record.mip = mem_mip (mtip still clear), mem_waiting goes back\nto 0, and the timer interrupt is taken in the next cycle, with mepc = the pc\nafter the WFI. A store to the UART that the device holds works the same way:\nits request stays on the data port until resp.valid.\n\nIf the line is wrong, the interrupt rules break. Without the line,\nmem_waiting is never set, so the interrupt is taken during the wait: the WFI\nis abandoned with mepc = its own pc, so after mret it sleeps again and the\nprogram hangs. A held UART store loses memory.io.enable before its answer\nand runs again after mret, so a character is printed twice. Without\n!completes, mem_waiting is also set for an instruction that leaves MEM, and\nthe next instruction wrongly blocks an interrupt for a cycle, so mepc is one\ninstruction late. Without !take_interrupt, an interrupted instruction leaves\nmem_waiting = 1 behind, with a stale mem_mip. In each case the task's\ninterrupt and WFI tests fail at the first record that differs from the\nreference retire log (its pc, mepc or mip), and the timer-tick program\neither prints the wrong text or never finishes."
+  },
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+   "line": 90,
+   "exercise": "4.8",
+   "quote": "  in_flight := outstanding + req.fire - resp.valid",
+   "prompt": "Why is it written this way and not in a similar way (another operator, width, condition or order)? What would go wrong with the other one?",
+   "answer": "in_flight is the number of requests in flight after this cycle: those in\nflight before (outstanding), plus one if a request is accepted now\n(req.fire), minus one if a response comes now (resp.valid). All three\nchoices matter:\n\n- req.fire, not req.valid: a request counts only once the memory accepts it.\n  With req.valid, a cycle with req.ready = 0 counts a request that was never\n  made, so outstanding drifts up, the limit of req.valid\n  (outstanding + count < depth) stops the fetch for good, and the core hangs.\n- resp.valid, not keep: every response ends a request, kept or dropped. With\n  keep, the responses dropped after a redirect never decrement outstanding,\n  so after the first taken branch or trap the fetch unit stops requesting\n  and the core hangs.\n- After the cycle, not before: on a redirect, dropping := in_flight must\n  include a request accepted in the same cycle. That request is on the old\n  path, and the rules say it is dropped too. With outstanding, its response\n  would be kept and enqueued with the target's pc, so the core executes a\n  wrong-path instruction (with 0-latency memory, a request and its response\n  in the same cycle also cancel out correctly here).\n\nThe width and the order do not matter: the true value is always 0..depth\n(req.valid keeps outstanding + req.fire <= depth, and no response comes\nwithout a request, by the assert), and + and - wrap at the same width, so\noutstanding - resp.valid + req.fire gives the same bits.\n\nWhat fails: the T4 tests with an instruction memory of variable latency.\nThey hang and time out, hit the \"a response without a request\" or \"found\nno room in the queue\" asserts, or, after a redirect, run a wrong-path\ninstruction, so the riscv-tests and programs give wrong results or a retire\nlog that differs from the reference."
+  }
+ ],
+ "answered_at": "2026-12-14T13:39:07+0800"
+}
