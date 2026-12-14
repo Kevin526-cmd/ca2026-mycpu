@@ -47,3 +47,4 @@ quiz-enc   user     T1
 irqdiv     privileged T3
 myperf     privileged T3
 chase      user     T4
+ticker     privileged T4
