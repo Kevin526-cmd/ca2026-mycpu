@@ -1,0 +1,52 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "555e372dd1b6039240eca2564ec6fb01ab40ab1c",
+ "base": "96d8206c30c370161fa6698bdb3d6cb570855bd6",
+ "upstream": "f6c3ecaace1e825b2f5c93c25f03b35ae5e1f594",
+ "files": [
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/CPU.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/DataBus.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/Execute.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionDecode.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/InstructionFetch.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/MemoryAccess.scala",
+  "1-single-cycle/src/main/scala/mycpu/singlecycle/WriteBack.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Divider.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Execute.scala",
+  "2-rv32im/src/main/scala/mycpu/rv32im/Multiplier.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CPU.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/Clint.scala",
+  "3-csr-trap/src/main/scala/mycpu/csrtrap/CsrFile.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/CPU.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Hazard.scala",
+  "4-pipeline/src/main/scala/mycpu/pipeline/Stage.scala",
+  "software/programs/quiz-arith/routines.S",
+  "software/programs/quiz-enc/routines.S",
+  "software/programs/quiz-nn/routines.S",
+  "software/programs/quiz-sine/routines.S"
+ ],
+ "change_sha256": "15c68903779d57366a4e3d62d3fe5fb7c876efe8a5a2e6abf083cc0337ee7398",
+ "questions": [
+  {
+   "file": "2-rv32im/src/main/scala/mycpu/rv32im/Decode.scala",
+   "line": 176,
+   "exercise": "2.1",
+   "quote": "      Kind.Store    -> alu.copy(store = true),",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "It decides the control row of a store (sb, sh, sw): the plain alu row, which\nsets nothing and has rdWrite = false, with only store = true. So a store\nmakes a write request on the data port and writes no register (rs2 is the\ndata, not a destination). The ALU still adds rs1 + imm for the address, and\nload, branch, jal, jalr, ecall and ebreak stay false.\n\nThe value matters in the cycle in which the store is the instruction being\nexecuted, and in every cycle that its access waits for the data port. In\nthose cycles store = true drives MemoryAccess: io.access =\nenable && (load || store) && !misaligned raises dmem.req.valid, and\nlane_strobe(i) = store && (lane in the access) gives the write strobes. The\nmemory is written at the clock edge that ends the cycle in which the device\nanswers. In any other cycle the table gives another kind's row, and the\nvalue is not used.\n\nA signal that reads it: MemoryAccess's io.store (decoded.store), which\ndrives lane_strobe and so io.dmem.req.bits.wstrb. A load has an all-zero\nstrobe, which is what makes a request a read. Because rdWrite is false,\nWriteBack's `changes` stays 0, so reg_wen is low and the retire record\nreports rd = 0."
+  },
+  {
+   "file": "4-pipeline/src/main/scala/mycpu/pipeline/Fetch.scala",
+   "line": 96,
+   "exercise": "4.8",
+   "quote": "  keep := resp.valid && !flush && (dropping === 0.U)",
+   "prompt": "Give one input for which this line matters and the value it produces then. Which test or program of the task fails if the line is wrong, and how?",
+   "answer": "Input: an instruction memory of latency 2 and a taken branch in EX at pc A\nthat redirects to T. In the redirect cycle (flush = 1) the requests for\nA + 8 and A + 12 are in flight, and the one for A + 8 answers now:\nkeep = 0 because of !flush, and dropping := in_flight = 1. In the next\ncycle the old-path word for A + 12 arrives: resp.valid = 1, flush = 0,\ndropping = 1, so keep = 0. The word is dropped, and dropping becomes 0. One\ncycle later the word for T arrives with dropping = 0, so keep = 1, and it\nenters the queue with pc = expected_pc = T.\n\nIf the line is wrong, for example keep := resp.valid && !flush without the\ndropping check, the late word for A + 12 is kept and enqueued with pc = T.\nID then executes the instruction at A + 12 as if it were at T, and every\nlater instruction is off by one word, because expected_pc has already\nadvanced. So the core runs the wrong path after every taken branch, jump or\ntrap whose old requests are still in flight. With a 0-latency memory\nnothing is ever in flight, so that configuration still passes. Under the\nvariable-latency instruction memory (T4-06), the riscv-tests for branches\nand jumps (beq..bgeu, jal, jalr) and every program with a loop fail. Their\nretire log differs from the reference at the first instruction after a\ntaken branch (the wrong inst for that pc), and the tests report a wrong\nTEST_CASE or the program prints wrong output or never ends."
+  }
+ ],
+ "answered_at": "2026-12-15T09:30:41+0800"
+}
