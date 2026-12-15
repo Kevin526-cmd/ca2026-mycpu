@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "student": "VX6152022",
+ "email": "183781613+Kevin526-cmd@users.noreply.github.com",
+ "head": "a44d6bdbb2aeeb855af8e5b77755af5dbb306a69",
+ "base": "555e372dd1b6039240eca2564ec6fb01ab40ab1c",
+ "upstream": "f6c3ecaace1e825b2f5c93c25f03b35ae5e1f594",
+ "files": [
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteChecker.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteMaster.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+  "5-soc/src/main/scala/mycpu/soc/Axi4LiteXbar.scala",
+  "5-soc/src/main/scala/mycpu/soc/Vga.scala"
+ ],
+ "change_sha256": "2e23437e34f23b75e6ef3b2cddc27c73b2b7247fdcd3adada9fe973e695ecd80",
+ "questions": [
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Vga.scala",
+   "line": 185,
+   "exercise": "5.6",
+   "quote": "  h_active := h < HVisible.U",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "It decides whether the scan column h is a visible pixel: h_active is 1 for\nh = 0 .. 639 (HVisible) and 0 for h = 640 .. 799, the front porch, the sync\npulse and the back porch of the line. With v_active, it says whether\n(h, v) is part of the picture or of the blanking.\n\nIt is combinational from the register h, but its value matters only in\nthe cycles with tick, the last cycle of each pixel period. In that cycle\nRegEnable(h_active && v_active, false.B, tick) samples it into\nio.video.active, together with the framebuffer word in pixel_word and the\nsyncs, x and y. So it describes the pixel that is shown during the next\npixel period, the picture's one-pixel pipeline delay. In the other cycles\nof the period (pixelDiv = 2) it is not sampled.\n\nThe signal that reads it is io.video.active, and through it io.video.rgb =\nMux(io.video.active && enable, palette(shown_index), 0.U): in a visible\ncolumn the palette color is shown, in blanking 0 (black). The framebuffer\nread does not use it (the scan reads words during blanking too, and they\nare never shown), and STATUS.vblank uses only v_active."
+  },
+  {
+   "file": "5-soc/src/main/scala/mycpu/soc/Axi4LiteSlave.scala",
+   "line": 67,
+   "exercise": "5.4",
+   "quote": "    when(fresh) { kept := io.data }",
+   "prompt": "What does this line decide, and in which clock cycle does its value matter? Name a signal that reads it.",
+   "answer": "It decides what is kept of a read word after the one cycle in which the\nmemory delivers it. io.data holds the word only in the cycle after the read\nwas accepted (fresh). In that cycle kept is loaded with io.data, at the\nclock edge that ends it, so kept holds the word from the next cycle on,\nfor as long as the R transfer waits.\n\nThe value of kept matters in every cycle after the fresh cycle up to and\nincluding the R transfer, that is, while RVALID is high and the master\nkeeps RREADY low, or the read is held by wait states. In the fresh cycle\nitself it does not matter: then RDATA comes straight from io.data, so with\nRREADY high the word goes out at once and the memory delivers one word per\ncycle. In later cycles io.data is undefined, and RDATA must still be the\nsame word, which only kept has.\n\nThe signal that reads it: io.r.bits.data (RDATA) =\nMux(fresh, io.data, kept). Without the latch, a master that holds RREADY\nlow for a cycle would take a wrong or stale word, which the RREADY\nback-pressure checks of Axi4LiteRamSpec catch as a read that returns\ndifferent data from what was written."
+  }
+ ],
+ "answered_at": "2026-12-15T15:09:03+0800"
+}
